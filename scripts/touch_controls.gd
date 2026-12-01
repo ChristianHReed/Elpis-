@@ -12,6 +12,7 @@ var joy_index := -1
 var joy_origin := Vector2.ZERO
 var joy_pos := Vector2.ZERO
 var look_index := -1
+var look_last := Vector2.ZERO
 var unit := 60.0
 var keys := {}
 var enabled := true
@@ -123,6 +124,7 @@ func _touch_down(index: int, p: Vector2) -> void:
 		_update_joy()
 	elif look_index == -1:
 		look_index = index
+		look_last = p
 
 
 func _touch_up(index: int) -> void:
@@ -143,7 +145,14 @@ func _touch_drag(index: int, p: Vector2, rel: Vector2) -> void:
 		joy_pos = p
 		_update_joy()
 	elif index == look_index:
-		look += rel
+		# Work out the movement ourselves: with two fingers down, the browser build's own
+		# "relative" can be measured from the other finger, which made the camera jump.
+		var d := p - look_last
+		look_last = p
+		var cap := unit * 3.0
+		if d.length() > cap:
+			d = d.normalized() * cap
+		look += d
 
 
 func _update_joy() -> void:
