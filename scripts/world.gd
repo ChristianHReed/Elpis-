@@ -105,7 +105,11 @@ func _merge_all() -> void:
 	Toon.merge_static(self, global_nodes)
 	for c in chunks.values():
 		if c.tilting:
-			Toon.merge_static(c, c.find_children("*", "MeshInstance3D", true, false))
+			var ms: Array = []
+			for n in c.find_children("*", "MeshInstance3D", true, false):
+				if not n.has_meta("no_merge"):
+					ms.append(n)
+			Toon.merge_static(c, ms)
 
 
 func _chunk(nm: String, c: Vector3, r: float, unstable: bool) -> void:
@@ -120,11 +124,39 @@ func _chunk(nm: String, c: Vector3, r: float, unstable: bool) -> void:
 	top.position = Vector3(0, -0.7, 0)
 	top.scale = sq
 	body.add_child(top)
-	# Earth and roots underneath, an inverted cone
-	var under := Toon.cyl(r * 0.95, r * 0.22, r * 0.85, EARTH, 9)
+	# A floating island: a band of earth, then layered rock hanging underneath.
+	var soil := Toon.cyl(r * 0.97, r * 0.9, 1.2, EARTH, 11, false)
+	soil.position = Vector3(0, -2.0, 0)
+	soil.scale = sq
+	body.add_child(soil)
+	var under := Toon.cyl(r * 0.95, r * 0.22, r * 0.85, STONE, 9)
 	under.position = Vector3(0, -1.4 - r * 0.425, 0)
 	under.scale = sq
 	body.add_child(under)
+	var band := Toon.cyl(r * 0.78, r * 0.6, r * 0.18, CREAM, 9, false)
+	band.position = Vector3(0, -1.6 - r * 0.3, 0)
+	band.scale = sq
+	body.add_child(band)
+	# Hanging rock spurs under the island.
+	for i in 3 + int(r / 4.0):
+		var a := rng.randf() * TAU
+		var d := rng.randf_range(0.25, 0.6) * r
+		var len := rng.randf_range(0.5, 1.0) * r
+		var spur := Toon.cyl(r * rng.randf_range(0.14, 0.24), 0.2, len, WALL_DARK if i % 2 else STONE, 6, false)
+		spur.position = Vector3(cos(a) * d, -1.4 - len * 0.5 - (1.0 - d / r) * r * 0.3, sin(a) * d)
+		body.add_child(spur)
+	# Moss curtains over the lip.
+	for i in int(r * 0.9):
+		var a := rng.randf() * TAU
+		var hang := rng.randf_range(1.5, 4.5)
+		var curtain := Toon.box(Vector3(rng.randf_range(1.0, 2.6), hang, 0.25), MOSS if i % 2 else VINE, false)
+		curtain.position = Vector3(cos(a) * r * 0.97, -1.2 - hang * 0.5, sin(a) * r * 0.97)
+		curtain.rotation.y = -a + PI * 0.5
+		body.add_child(curtain)
+	# Waterfalls spilling off the edge of the bigger islands.
+	if r >= 8.0:
+		for k in (2 if r >= 12.0 else 1):
+			_island_fall(body, r, rng.randf() * TAU)
 	var cs := CollisionShape3D.new()
 	var shp := CylinderShape3D.new()
 	shp.radius = r
@@ -143,6 +175,54 @@ func _chunk(nm: String, c: Vector3, r: float, unstable: bool) -> void:
 		var root := Toon.cyl(0.25, 0.08, rng.randf_range(2.5, 4.5), BARK_DARK, 5, false)
 		Toon.align_between(root, rp + Vector3(0, -rng.randf_range(2.0, 4.0), 0) * 1.0 + rp * 0.08, rp)
 		body.add_child(root)
+
+
+## A stream across an island's top that pours off the edge and falls into the haze.
+func _island_fall(body: Node3D, r: float, a: float) -> void:
+	var out := Vector3(cos(a), 0, sin(a))
+	var water := Toon.mat(Color(0.45, 0.82, 0.92), false, false, 0.35)
+	var stream := Toon.box(Vector3(1.4, 0.08, r * 0.55), Color(0.45, 0.82, 0.92), false)
+	stream.material_override = water
+	stream.position = out * r * 0.7 + Vector3(0, 0.03, 0)
+	stream.rotation.y = -a + PI * 0.5
+	body.add_child(stream)
+	var spring := Toon.cyl(1.3, 1.3, 0.1, Color(0.45, 0.82, 0.92), 8, false)
+	spring.material_override = water
+	spring.position = out * r * 0.42 + Vector3(0, 0.03, 0)
+	body.add_child(spring)
+	var h := 55.0
+	var q := QuadMesh.new()
+	q.size = Vector2(1.5, h)
+	var fall := MeshInstance3D.new()
+	fall.mesh = q
+	fall.material_override = _water_mat()
+	fall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fall.set_meta("no_merge", true)
+	fall.position = out * (r + 0.4) + Vector3(0, -h * 0.5, 0)
+	fall.rotation.y = -a + PI * 0.5
+	body.add_child(fall)
+	var mist := CPUParticles3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.3
+	sm.height = 0.6
+	sm.radial_segments = 4
+	sm.rings = 2
+	mist.mesh = sm
+	var mm := StandardMaterial3D.new()
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mm.albedo_color = Color(1, 1, 1, 0.22)
+	mist.material_override = mm
+	mist.amount = 10
+	mist.lifetime = 2.2
+	mist.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	mist.emission_sphere_radius = 0.9
+	mist.direction = Vector3.DOWN
+	mist.gravity = Vector3(0, -0.6, 0)
+	mist.initial_velocity_min = 0.3
+	mist.initial_velocity_max = 0.9
+	mist.position = out * (r + 0.8) + Vector3(0, -1.5, 0)
+	body.add_child(mist)
 
 
 func _trunk(base: Vector3, height: float, radius: float, lean: Vector3) -> void:
@@ -553,9 +633,12 @@ func _shaft() -> void:
 		var top := Toon.cyl(r, r * 0.9, 1.4, GRASS, 9, false)
 		top.position = p
 		add_child(top)
-		var under := Toon.cyl(r * 0.9, r * 0.2, r * 0.8, EARTH, 8, false)
+		var under := Toon.cyl(r * 0.9, r * 0.2, r * 0.8, STONE, 8, false)
 		under.position = p + Vector3(0, -0.7 - r * 0.4, 0)
 		add_child(under)
+		if i % 2 == 0:
+			var fa := rng.randf() * TAU
+			_fall_sheet(p + Vector3(cos(fa), 0, sin(fa)) * (r + 0.3), PI * 0.5 - fa + PI, 1.2, 50.0)
 	_rim_city()
 	_wall_forest()
 
