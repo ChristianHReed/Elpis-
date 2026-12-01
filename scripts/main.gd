@@ -103,6 +103,13 @@ func _debug_teleport() -> void:
 		G.player.global_position = world.lookout
 	elif world.chunks.has(q):
 		G.player.global_position = world.chunks[q].random_point(3.0) + Vector3(0, 0.5, 0)
+	var dq = JavaScriptBridge.eval("new URLSearchParams(location.search).get('debug') || ''", true)
+	if typeof(dq) == TYPE_STRING and dq == "1":
+		var tm := Timer.new()
+		tm.wait_time = 0.5
+		tm.autostart = true
+		tm.timeout.connect(func(): print("DBG yaw=%.2f pos=%s" % [G.cam.yaw, G.player.global_position.snapped(Vector3(0.1, 0.1, 0.1))]))
+		add_child(tm)
 	var sq = JavaScriptBridge.eval("new URLSearchParams(location.search).get('shadows') || ''", true)
 	if typeof(sq) == TYPE_STRING and sq == "0":
 		G.shadows = false

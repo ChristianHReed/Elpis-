@@ -296,6 +296,30 @@ func open_pause() -> void:
 		G.shadows = not G.shadows
 		G.main.apply_quality()
 		sh.text = "Shadows: " + ("on" if G.shadows else "off"))
+	_button(box, "Report a bug", _report_bug)
+
+
+## Opens a new GitHub issue in Elpis- with what's happening in the game filled in.
+func _report_bug() -> void:
+	var p = G.player
+	var info := "Where: %s\nPosition: %s\nHealth %d, stamina %d\nPack: %s, leader %s\nFPS: %d, draws: %d\nTime in run: %ds\nDevice: %s" % [
+		G.chunk_near(p.global_position).chunk_name if G.chunk_near(p.global_position) else "?",
+		p.global_position.snapped(Vector3(0.1, 0.1, 0.1)), int(p.hp), int(p.stamina),
+		G.pack.mode, G.pack.leader_state, Engine.get_frames_per_second(),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		int(elapsed), OS.get_name()]
+	if OS.has_feature("web"):
+		var ua = JavaScriptBridge.eval("navigator.userAgent", true)
+		if typeof(ua) == TYPE_STRING:
+			info += "\nBrowser: " + ua
+	var body := "**What happened?**\n\n\n**What did you expect?**\n\n\n---\nGame info (filled in automatically):\n```\n%s\n```" % info
+	var url := "https://github.com/ChristianHReed/Elpis-/issues/new?labels=bug&title=%s&body=%s" % [
+		"Bug: ".uri_encode(), body.uri_encode()]
+	if OS.has_feature("web"):
+		# Same-tab navigation isn't blocked as a pop-up on iOS Safari.
+		JavaScriptBridge.eval("window.location.href = %s;" % JSON.stringify(url))
+	else:
+		OS.shell_open(url)
 
 
 func close_pause() -> void:

@@ -17,6 +17,9 @@ var keys := {}
 var enabled := true
 
 const MOUSE_INDEX := 99
+## Once a real touch arrives, mouse events are copies of touches made by the browser or engine:
+## ignore them, or a finger on the stick would also turn the camera.
+var touch_seen := false
 const ACTIONS := ["jump", "attack", "block", "dodge", "bow", "lock", "sneak", "pause"]
 
 
@@ -160,6 +163,8 @@ func _update_joy() -> void:
 func _input(event: InputEvent) -> void:
 	if not enabled:
 		return
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		touch_seen = true
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_touch_down(event.index, event.position)
@@ -167,13 +172,13 @@ func _input(event: InputEvent) -> void:
 			_touch_up(event.index)
 	elif event is InputEventScreenDrag:
 		_touch_drag(event.index, event.position, event.relative)
-	elif event is InputEventMouseButton and event.device != -1:
+	elif event is InputEventMouseButton and event.device != -1 and not touch_seen:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				_touch_down(MOUSE_INDEX, event.position)
 			else:
 				_touch_up(MOUSE_INDEX)
-	elif event is InputEventMouseMotion and event.device != -1:
+	elif event is InputEventMouseMotion and event.device != -1 and not touch_seen:
 		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			_touch_drag(MOUSE_INDEX, event.position, event.relative)
 	elif event is InputEventKey and not event.echo:
