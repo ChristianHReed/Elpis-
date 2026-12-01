@@ -63,4 +63,4 @@ off by default for speed on phones; turn them on from the pause menu.
 - Smoke test without a screen:
   `godot --headless --fixed-fps 60 --path . -- --autotest` runs a scripted climb, glide, hunt,
   bow and melee pass and prints what happened.
-- Web test shortcut: add `?at=meadow` (or `den`, `lookout`, `pond`, `step_west`...) to the URL to start there.
+- Web test shortcut: add `?at=camp` (or `meadow`, `den`, `lookout`, `pond`, `step_west`...) to the URL to start there, or `?pos=x,y,z` for any spot. The game normally starts at the lift on the Pit wall.

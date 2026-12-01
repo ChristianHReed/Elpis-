@@ -28,12 +28,12 @@ func _ready() -> void:
 
 	var player: CharacterBody3D = PlayerScript.new()
 	add_child(player)
-	player.global_position = world.camp_point
-	player.safe_pos = world.camp_point
-	player.facing = 0.0
+	player.global_position = world.lift_point
+	player.safe_pos = world.lift_point
+	player.facing = -24.0 * PI / 180.0
 	var cam: Node3D = CamScript.new()
 	add_child(cam)
-	cam.yaw = 0.0
+	cam.yaw = -24.0 * PI / 180.0
 	cam.global_position = player.global_position + Vector3(0, 1.5, 0)
 
 	var pack: Node = PackScript.new()
@@ -100,7 +100,13 @@ func _debug_teleport() -> void:
 	if typeof(q) != TYPE_STRING:
 		return
 	q = q.replace("_", " ")
-	if q == "lookout":
+	var pq = JavaScriptBridge.eval("new URLSearchParams(location.search).get('pos') || ''", true)
+	if typeof(pq) == TYPE_STRING and pq.count(",") == 2:
+		var v: PackedFloat64Array = pq.split_floats(",")
+		G.player.global_position = Vector3(v[0], v[1], v[2])
+	if q == "camp":
+		G.player.global_position = world.camp_point
+	elif q == "lookout":
 		G.player.global_position = world.lookout
 	elif world.chunks.has(q):
 		G.player.global_position = world.chunks[q].random_point(3.0) + Vector3(0, 0.5, 0)

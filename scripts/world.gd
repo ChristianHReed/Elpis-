@@ -54,7 +54,7 @@ func build() -> void:
 	# Trees growing into each other across the shaft (scenery and climbing)
 	_trunk(Vector3(-45, -50, -60), 140.0, 3.4, Vector3(0.12, 0, 0))
 	_trunk(Vector3(48, -50, -70), 140.0, 3.6, Vector3(-0.14, 0, 0.05))
-	_trunk(Vector3(20, -50, 25), 140.0, 3.0, Vector3(0, 0, -0.1))
+	_trunk(Vector3(16, -50, 14), 140.0, 3.0, Vector3(0, 0, -0.06))
 
 	# --- Limbs: walkable bridges, the ramp to the high grove, the lookout ---
 	_limb(Vector3(7, 30.1, -3), Vector3(19.5, 37.0, -5.5), 0.8)          # camp -> high grove ramp
@@ -99,7 +99,7 @@ func _merge_all() -> void:
 				movable = p
 				break
 			p = p.get_parent()
-		if movable:
+		if movable or n.has_meta("no_merge"):
 			continue
 		global_nodes.append(n)
 	Toon.merge_static(self, global_nodes)
@@ -440,38 +440,369 @@ func _den() -> void:
 	c.add_child(motes)
 
 
+const SHAFT_C := Vector3(0, 0, -45)
+const SHAFT_R := 70.0
+const WALL := Color(0.5, 0.47, 0.38)
+const WALL_DARK := Color(0.38, 0.37, 0.3)
+const STONE := Color(0.62, 0.6, 0.52)
+
+
 func _shaft() -> void:
-	# The Pit's wall: a huge inward-facing cylinder with trees growing sideways out of it.
-	var wall := Toon.cyl(150.0, 150.0, 320.0, Color(0.42, 0.45, 0.32), 24, false)
-	(wall.mesh as CylinderMesh).flip_faces = true
-	wall.position = Vector3(0, 10, -45)
-	add_child(wall)
-	for i in 26:
+	# The Pit's wall: close enough to touch from the camp, and climbable everywhere.
+	var body := StaticBody3D.new()
+	body.collision_layer = G.L_WORLD
+	add_child(body)
+	var wall := Toon.cyl(SHAFT_R, SHAFT_R, 340.0, WALL, 56, false)
+	var wm := wall.mesh as CylinderMesh
+	wm.flip_faces = true
+	wm.rings = 6
+	wall.position = SHAFT_C + Vector3(0, 10, 0)
+	body.add_child(wall)
+	var cs := CollisionShape3D.new()
+	cs.shape = wm.create_trimesh_shape()
+	cs.position = wall.position
+	body.add_child(cs)
+	# Strata bands and moss so the rock reads as layered and old.
+	for i in 9:
+		var y := -60.0 + i * 22.0 + rng.randf_range(-4, 4)
+		var band := Toon.cyl(SHAFT_R - 0.15, SHAFT_R - 0.15, rng.randf_range(1.5, 4.0), WALL_DARK if i % 2 == 0 else WALL.lightened(0.08), 56, false)
+		(band.mesh as CylinderMesh).flip_faces = true
+		band.position = SHAFT_C + Vector3(0, y, 0)
+		add_child(band)
+	for i in 70:
 		var a := rng.randf() * TAU
-		var y := rng.randf_range(-30.0, 90.0)
-		var base := Vector3(cos(a) * 148.0, y, -45.0 + sin(a) * 148.0)
-		var inward := (Vector3(0, y, -45) - base).normalized()
-		var tip := base + inward * rng.randf_range(18.0, 34.0) + Vector3(0, rng.randf_range(8, 20), 0)
-		var t := Toon.cyl(1.0, 2.2, (tip - base).length(), BARK, 6, false)
+		var y := rng.randf_range(-20.0, 120.0)
+		var moss := Toon.sphere(rng.randf_range(2.0, 5.0), MOSS if i % 3 else LEAF, 6, 3, false)
+		moss.position = wall_point(a, y, -0.6)
+		moss.scale = Vector3(1.0, 0.7, 1.0)
+		add_child(moss)
+	# Trees growing sideways out of the wall all the way round (scenery).
+	for i in 30:
+		var a := rng.randf() * TAU
+		if abs(wrapf(a, -PI, PI)) < 0.7:
+			continue          # leave the wall forest route clear
+		var y := rng.randf_range(-30.0, 110.0)
+		var base := wall_point(a, y, -2.0)
+		var tip := base + inward(a) * rng.randf_range(10.0, 22.0) + Vector3(0, rng.randf_range(5, 14), 0)
+		var t := Toon.cyl(0.8, 1.8, (tip - base).length(), BARK, 6, false)
 		Toon.align_between(t, base, tip)
 		add_child(t)
-		var crown := Toon.sphere(rng.randf_range(5.0, 8.0), LEAF if i % 2 == 0 else LEAF_LIGHT, 7, 4, false)
+		var crown := Toon.sphere(rng.randf_range(4.0, 6.5), LEAF if i % 2 == 0 else LEAF_LIGHT, 7, 4, false)
 		crown.position = tip
 		crown.scale = Vector3(1, 0.65, 1)
 		add_child(crown)
-	# Distant chunks fading into the haze, for depth.
-	for i in 14:
-		var a := rng.randf() * TAU
-		var d := rng.randf_range(65.0, 120.0)
-		var y := rng.randf_range(-25.0, 50.0)
-		var r := rng.randf_range(6.0, 14.0)
-		var p := Vector3(cos(a) * d, y, -45.0 + sin(a) * d)
+	# Distant chunks across the shaft, below the play area, fading into the haze.
+	for i in 9:
+		var a := rng.randf_range(PI * 0.6, PI * 1.4)
+		var d := rng.randf_range(25.0, 55.0)
+		var y := rng.randf_range(-30.0, -5.0)
+		var r := rng.randf_range(5.0, 10.0)
+		var p := SHAFT_C + Vector3(sin(a) * d, y, cos(a) * d)
 		var top := Toon.cyl(r, r * 0.9, 1.4, GRASS, 9, false)
 		top.position = p
 		add_child(top)
 		var under := Toon.cyl(r * 0.9, r * 0.2, r * 0.8, EARTH, 8, false)
 		under.position = p + Vector3(0, -0.7 - r * 0.4, 0)
 		add_child(under)
-		var stem := Toon.cyl(r * 0.15, r * 0.2, 80.0, BARK, 6, false)
-		stem.position = p + Vector3(0, -40.0, 0)
-		add_child(stem)
+	_rim_city()
+	_wall_forest()
+
+
+## A point on the shaft wall at angle a (0 = the north wall behind the camp), height y,
+## moved `inset` metres in toward the middle of the Pit.
+func wall_point(a: float, y: float, inset: float) -> Vector3:
+	var r := SHAFT_R - inset
+	return SHAFT_C + Vector3(sin(a) * r, y, cos(a) * r)
+
+
+func inward(a: float) -> Vector3:
+	return Vector3(-sin(a), 0, -cos(a))
+
+
+func _rim_city() -> void:
+	# Elpis above: a ring of rooftops and towers silhouetted against the sky at the top of the Pit.
+	var top := 172.0
+	var ledge := Toon.cyl(SHAFT_R + 6.0, SHAFT_R + 6.0, 4.0, Color(0.72, 0.62, 0.45), 56, false)
+	(ledge.mesh as CylinderMesh).flip_faces = true
+	ledge.position = SHAFT_C + Vector3(0, top, 0)
+	add_child(ledge)
+	for i in 64:
+		var a := float(i) / 64.0 * TAU + rng.randf_range(-0.03, 0.03)
+		var h := rng.randf_range(4.0, 12.0)
+		var w := rng.randf_range(3.0, 7.0)
+		var col: Color = [Color(0.85, 0.72, 0.5), Color(0.75, 0.6, 0.42), Color(0.8, 0.4, 0.3)][i % 3]
+		var b := Toon.box(Vector3(w, h, w * 0.8), col, false)
+		b.position = SHAFT_C + Vector3(sin(a) * (SHAFT_R + 3.0), top + h * 0.5, cos(a) * (SHAFT_R + 3.0))
+		b.rotation.y = a
+		add_child(b)
+		if i % 7 == 0:
+			var tower := Toon.cyl(1.2, 1.8, 18.0, Color(0.85, 0.75, 0.55), 6, false)
+			tower.position = b.position + Vector3(0, 9.0, 0)
+			add_child(tower)
+			var roof := Toon.cyl(0.0, 2.4, 4.0, Color(0.8, 0.3, 0.25), 6, false)
+			roof.position = tower.position + Vector3(0, 11.0, 0)
+			add_child(roof)
+
+
+# ---------- The wall forest: the top band of the Forest, from the lift down to the camp ----------
+
+var lift_point := Vector3.ZERO
+
+
+func _wall_forest() -> void:
+	var D := PI / 180.0
+	# 1. The Delvers' lift lands on a timber platform bolted to the wall.
+	var lift_a := -24.0 * D
+	_ledge(lift_a, 96.0, 5.0, true)
+	lift_point = wall_point(lift_a + 0.8 * D, 96.4, 4.5)
+	_lift(wall_point(lift_a - 3.6 * D, 96.0, 2.0))
+	# 2. A sideways tree right below the lift: walk out along its trunk.
+	_wall_tree(-14.0 * D, 90.5, 13.0, 4.0, 1.3)
+	# 3. Mossy ledge, then a sagging root bridge across to the next ledge.
+	_ledge(-4.0 * D, 85.0, 4.5)
+	_ledge(13.0 * D, 80.0, 5.0)
+	_root_bridge(wall_point(-1.0 * D, 85.0, 4.0), wall_point(10.0 * D, 80.0, 4.0), 2.5)
+	# 4. A long sideways tree reaching far into the shaft: a glide point.
+	_wall_tree(21.0 * D, 74.0, 20.0, 5.0, 1.4)
+	_updraft(wall_point(24.0 * D, 20.0, 18.0), 4.0, 60.0, 9.0)
+	# 5. The spring ledge: a waterfall from a crack in the wall into a mossy pool.
+	_ledge(30.0 * D, 67.0, 6.0)
+	_waterfall(wall_point(30.0 * D, 67.0, 0.6), 30.0)
+	# 6. Vines down the wall to a lower ledge, and another tree.
+	for k in 3:
+		_vine(wall_point((33.0 + k * 2.5) * D, 66.0, 1.0), 13.0)
+	_ledge(34.0 * D, 54.0, 4.5)
+	_wall_tree(26.0 * D, 50.0, 14.0, 3.0, 1.2)
+	_ledge(14.0 * D, 46.0, 4.0)
+	# 7. A great root runs from the wall down to the camp chunk.
+	_root_bridge(wall_point(12.0 * D, 46.0, 3.0), Vector3(5.5, 30.4, 10.2), 2.0, 0.8)
+	# Side branches of the route for exploring: a high nook and a lookout tree.
+	_ledge(-36.0 * D, 78.0, 4.0)
+	_wall_tree(-30.0 * D, 70.0, 16.0, 6.0, 1.2)
+	_ledge(-10.0 * D, 62.0, 3.5)
+	for k in 2:
+		_vine(wall_point((-34.0 + k * 3.0) * D, 77.5, 1.0), 9.0)
+	# Sunbeams falling through the shaft opening.
+	for k in 5:
+		_sunbeam(wall_point(rng.randf_range(-40, 40) * D, 60.0, rng.randf_range(12, 30)))
+
+
+func _ledge(a: float, y: float, r: float, timber := false) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = G.L_WORLD
+	body.add_to_group("ledge")
+	body.position = wall_point(a, y, r * 0.45)
+	body.rotation.y = a
+	add_child(body)
+	var top := Toon.cyl(r, r * 0.95, 1.0, Color(0.6, 0.45, 0.28) if timber else MOSS, 10)
+	top.position = Vector3(0, -0.5, 0)
+	body.add_child(top)
+	var under := Toon.cyl(r * 0.95, r * 0.2, r * 0.9, STONE if not timber else BARK_DARK, 8)
+	under.position = Vector3(0, -1.0 - r * 0.45, 0)
+	body.add_child(under)
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = r
+	sh.height = 1.0
+	cs.shape = sh
+	cs.position = top.position
+	body.add_child(cs)
+	if not timber:
+		for i in rng.randi_range(4, 8):
+			var tuft := Toon.sphere(rng.randf_range(0.3, 0.6), LEAF_LIGHT if i % 2 else GRASS, 5, 3, false)
+			var ang := rng.randf() * TAU
+			tuft.position = Vector3(cos(ang), 0, sin(ang)) * rng.randf_range(0.5, r * 0.85) + Vector3(0, 0.05, 0)
+			tuft.scale = Vector3(1, 0.6, 1)
+			body.add_child(tuft)
+		for i in rng.randi_range(2, 4):
+			var fl := Toon.sphere(0.12, [Color(1, 0.55, 0.7), Color(1, 0.85, 0.3), Color(0.6, 0.7, 1.0)][i % 3], 5, 3, false)
+			var ang := rng.randf() * TAU
+			fl.position = Vector3(cos(ang), 0, sin(ang)) * rng.randf_range(0.5, r * 0.8) + Vector3(0, 0.2, 0)
+			body.add_child(fl)
+	else:
+		# Planks and a rail
+		for i in 5:
+			var plank := Toon.box(Vector3(r * 1.9, 0.12, 0.6), Color(0.7, 0.53, 0.33), false)
+			plank.position = Vector3(0, 0.02, (i - 2) * 0.9)
+			body.add_child(plank)
+		for i in 5:
+			var ang := PI + (float(i) / 4.0 - 0.5) * 2.2
+			var post := Toon.cyl(0.08, 0.08, 1.1, BARK, 5, false)
+			post.position = Vector3(sin(ang), 0, cos(ang)) * -r * 0.92 + Vector3(0, 0.55, 0)
+			body.add_child(post)
+
+
+func _wall_tree(a: float, y: float, length: float, rise: float, radius: float) -> void:
+	var base := wall_point(a, y, -2.5)
+	var tip := wall_point(a, y + rise, length)
+	var body := StaticBody3D.new()
+	body.collision_layer = G.L_WORLD
+	body.add_to_group("branch")
+	add_child(body)
+	var mi := Toon.cyl(radius * 0.6, radius * 1.4, (tip - base).length(), BARK, 8)
+	Toon.align_between(mi, base, tip)
+	body.add_child(mi)
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = radius
+	sh.height = (tip - base).length()
+	cs.shape = sh
+	cs.transform = mi.transform
+	body.add_child(cs)
+	# A flat, mossy top so the trunk is easy to walk along.
+	var path := Toon.cyl(radius * 0.5, radius * 0.9, (tip - base).length() * 0.85, MOSS, 6, false)
+	Toon.align_between(path, base.lerp(tip, 0.05) + Vector3(0, radius * 0.75, 0), tip + Vector3(0, radius * 0.45, 0))
+	path.scale = Vector3(1.0, 1.0, 0.25)
+	add_child(path)
+	# Crown at the tip, and a couple of side branches.
+	for i in 3:
+		var leaf := Toon.sphere(rng.randf_range(3.0, 4.5), LEAF if i % 2 == 0 else LEAF_LIGHT, 7, 4)
+		leaf.position = tip + Vector3(rng.randf_range(-2, 2), rng.randf_range(1.5, 3.5), rng.randf_range(-2, 2))
+		leaf.scale = Vector3(1, 0.6, 1)
+		add_child(leaf)
+	for i in 2:
+		var p0 := base.lerp(tip, rng.randf_range(0.35, 0.7))
+		var side := inward(a).cross(Vector3.UP) * (1.0 if i == 0 else -1.0)
+		var p1 := p0 + side * rng.randf_range(3, 5) + Vector3(0, rng.randf_range(1.5, 3.0), 0)
+		var br := Toon.cyl(0.15, 0.35, (p1 - p0).length(), BARK, 5, false)
+		Toon.align_between(br, p0, p1)
+		add_child(br)
+		var tuft := Toon.sphere(1.4, LEAF_LIGHT, 6, 3, false)
+		tuft.position = p1
+		tuft.scale = Vector3(1, 0.6, 1)
+		add_child(tuft)
+
+
+## A root that sags between two points, walkable (but exposed to gusts).
+func _root_bridge(a: Vector3, b: Vector3, sag: float, radius := 0.6) -> void:
+	var n := 6
+	var prev := a
+	for i in range(1, n + 1):
+		var u := float(i) / n
+		var p := a.lerp(b, u) + Vector3(0, -sag * 4.0 * u * (1.0 - u), 0)
+		_limb(prev, p, radius)
+		prev = p
+
+
+func _waterfall(top: Vector3, height: float) -> void:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+uniform vec4 tint : source_color = vec4(0.75, 0.92, 1.0, 0.7);
+void fragment() {
+	float s = fract(UV.y * 6.0 - TIME * 1.6 + sin(UV.x * 18.0) * 0.08);
+	float streak = smoothstep(0.0, 0.25, s) * smoothstep(1.0, 0.6, s);
+	float edge = smoothstep(0.0, 0.2, UV.x) * smoothstep(1.0, 0.8, UV.x);
+	ALBEDO = mix(tint.rgb, vec3(1.0), streak * 0.6);
+	ALPHA = tint.a * edge * (0.55 + 0.45 * streak);
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	var q := QuadMesh.new()
+	q.size = Vector2(1.6, height)
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var out := (top - SHAFT_C)
+	out.y = 0
+	out = out.normalized()
+	mi.position = top - out * 0.4 + Vector3(0, -height * 0.5 + 0.5, 0)
+	mi.look_at_from_position(mi.position, mi.position - out, Vector3.UP)
+	add_child(mi)
+	mi.set_meta("no_merge", true)
+	# Pool where it lands on the ledge and a little mist.
+	var pool := Toon.cyl(1.8, 1.8, 0.1, Color(0.45, 0.75, 0.9), 10, false)
+	pool.material_override = Toon.mat(Color(0.45, 0.75, 0.9), false, false, 0.3)
+	pool.position = top - out * 1.8 + Vector3(0, 0.1 - 0.5, 0)
+	add_child(pool)
+	var mist := CPUParticles3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.25
+	sm.height = 0.5
+	sm.radial_segments = 4
+	sm.rings = 2
+	mist.mesh = sm
+	var mm := StandardMaterial3D.new()
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mm.albedo_color = Color(1, 1, 1, 0.25)
+	mist.material_override = mm
+	mist.amount = 16
+	mist.lifetime = 2.0
+	mist.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	mist.emission_sphere_radius = 1.0
+	mist.direction = Vector3.UP
+	mist.gravity = Vector3(0, 0.4, 0)
+	mist.initial_velocity_min = 0.3
+	mist.initial_velocity_max = 0.8
+	mist.position = top - out * 1.0 + Vector3(0, -0.2, 0)
+	add_child(mist)
+	# The stream continues off the ledge down into the dark.
+	var fall2 := MeshInstance3D.new()
+	var q2 := QuadMesh.new()
+	q2.size = Vector2(1.2, 60.0)
+	fall2.mesh = q2
+	fall2.material_override = m
+	fall2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var lip := top - out * 3.2 + Vector3(0, -0.5, 0)
+	fall2.position = lip + Vector3(0, -30.0, 0)
+	fall2.look_at_from_position(fall2.position, fall2.position - out, Vector3.UP)
+	add_child(fall2)
+	fall2.set_meta("no_merge", true)
+	G.set_meta("waterfall_pos", top)
+
+
+func _sunbeam(at: Vector3) -> void:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(1.0, 0.92, 0.6, 0.07)
+	m.no_depth_test = false
+	var c := CylinderMesh.new()
+	c.top_radius = 2.0
+	c.bottom_radius = 5.0
+	c.height = 120.0
+	c.radial_segments = 8
+	c.cap_top = false
+	c.cap_bottom = false
+	var mi := MeshInstance3D.new()
+	mi.mesh = c
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Tilt along the sun direction.
+	var sun_dir := Vector3(0.45, -1.0, 0.3).normalized()
+	Toon.align_between(mi, at - sun_dir * 60.0, at + sun_dir * 60.0)
+	add_child(mi)
+	mi.set_meta("no_merge", true)
+
+
+func _lift(at: Vector3) -> void:
+	# The cage that brings delvers down from Elpis, and its ropes rising into the light.
+	var cage := Node3D.new()
+	cage.position = at + Vector3(0, 0.1, 0)
+	add_child(cage)
+	var floor_b := Toon.box(Vector3(2.6, 0.2, 2.6), Color(0.55, 0.4, 0.25), true)
+	cage.add_child(floor_b)
+	for x in [-1.2, 1.2]:
+		for z in [-1.2, 1.2]:
+			var bar := Toon.cyl(0.07, 0.07, 2.6, Color(0.3, 0.27, 0.25), 5, false)
+			bar.position = Vector3(x, 1.3, z)
+			cage.add_child(bar)
+	var roof := Toon.box(Vector3(2.8, 0.25, 2.8), Color(0.75, 0.35, 0.25), true)
+	roof.position = Vector3(0, 2.7, 0)
+	cage.add_child(roof)
+	for x in [-0.6, 0.6]:
+		var rope := Toon.cyl(0.05, 0.05, 80.0, Color(0.7, 0.6, 0.45), 4, false)
+		rope.position = Vector3(x, 42.7, 0)
+		cage.add_child(rope)
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color(1.0, 0.75, 0.4)
+	lamp.omni_range = 6.0
+	lamp.light_energy = 0.8
+	lamp.position = Vector3(0, 2.3, 0)
+	cage.add_child(lamp)

@@ -348,7 +348,7 @@ func _ground(delta: float, dir: Vector3, mv: Vector2) -> void:
 		safe_t += delta
 		if safe_t > 0.6:
 			safe_t = 0.0
-			if fc and not fc.is_in_group("branch") and G.chunk_at(global_position):
+			if fc and not fc.is_in_group("branch") and (G.chunk_at(global_position) or fc.is_in_group("ledge")):
 				safe_pos = global_position + Vector3(0, 0.3, 0)
 
 

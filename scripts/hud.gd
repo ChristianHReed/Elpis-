@@ -254,7 +254,7 @@ const HELP := "Left side: drag to move.  Right side: drag to look.\nWalk into a 
 func _start_screen() -> void:
 	var vs := get_viewport().get_visible_rect().size
 	var turn := "Turn your phone sideways for the best view.\n\n" if vs.y > vs.x else ""
-	overlay = _panel("The Pit: the Hanging Forest", turn + "Tap anywhere to start.\n\nPrototype. Cross the canopy, get past the wolf pack, and find the way down in their den.\n\n" + HELP)
+	overlay = _panel("The Pit: the Hanging Forest", turn + "Tap anywhere to start.\n\nThe Delvers' lift has set you down on the wall of the Pit. Climb down through the wall forest to the camp, cross the canopy, get past the wolf pack, and find the way down in their den.\n\n" + HELP)
 	add_child(overlay)
 	_button(overlay.get_meta("box"), "Start", _on_start)
 
@@ -275,7 +275,7 @@ func _on_start() -> void:
 	if G.sfx:
 		G.sfx.start_ambience()
 	G.inp.enabled = true
-	G.toast("The den and the way down lie past the meadow. Follow the limb bridge.", Color(0.9, 1.0, 0.85))
+	G.toast("You step off the Delvers' lift onto the wall forest. The camp is far below.", Color(0.9, 1.0, 0.85))
 
 
 func open_pause() -> void:
