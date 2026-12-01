@@ -108,10 +108,12 @@ static func bake(target: Node3D, parts: Array, material: Material) -> MeshInstan
 		var ix = arr[Mesh.ARRAY_INDEX]
 		var base := verts.size()
 		var nb := xf.basis.inverse().transposed()
+		var vc = arr[Mesh.ARRAY_COLOR]
+		var has_vc: bool = vc != null and vc.size() == v.size()
 		for i in v.size():
 			verts.append(xf * v[i])
 			norms.append((nb * n[i]).normalized())
-			cols.append(col)
+			cols.append(col * vc[i] if has_vc else col)
 		if ix == null or ix.size() == 0:
 			for i in v.size():
 				idx.append(base + i)

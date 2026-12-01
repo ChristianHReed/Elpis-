@@ -102,7 +102,22 @@ func _merge_all() -> void:
 		if movable or n.has_meta("no_merge"):
 			continue
 		global_nodes.append(n)
-	Toon.merge_static(self, global_nodes)
+	# Toon meshes are baked into one vertex-coloured mesh per kind of material (a handful of
+	# draw calls instead of one per colour); anything else is merged by material.
+	var groups := {}
+	var others: Array = []
+	for n in global_nodes:
+		var m := (n as MeshInstance3D).material_override as ShaderMaterial
+		if m == null or m.shader != Toon._shader:
+			others.append(n)
+			continue
+		var key := "%s|%s|%s" % [m.next_pass != null, m.get_shader_parameter("flat_shade"), m.get_shader_parameter("emission_strength")]
+		if not groups.has(key):
+			groups[key] = {"nodes": [], "mat": Toon.mat(Color.WHITE, m.next_pass != null, m.get_shader_parameter("flat_shade"), m.get_shader_parameter("emission_strength"))}
+		groups[key].nodes.append(n)
+	for key in groups:
+		Toon.bake(self, groups[key].nodes, groups[key].mat)
+	Toon.merge_static(self, others)
 	for c in chunks.values():
 		if c.tilting:
 			var ms: Array = []
@@ -541,6 +556,28 @@ const STONE := Color(0.66, 0.7, 0.72)
 const CREAM := Color(0.86, 0.83, 0.72)
 
 
+var deco: StaticBody3D      ## Collision for scenery you can stand on: terraces, blocks, side trees, islands.
+
+
+func _col_box(size: Vector3, xf: Transform3D) -> void:
+	var cs := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = size
+	cs.shape = b
+	cs.transform = xf
+	deco.add_child(cs)
+
+
+func _col_cyl(radius: float, height: float, xf: Transform3D) -> void:
+	var cs := CollisionShape3D.new()
+	var c := CylinderShape3D.new()
+	c.radius = radius
+	c.height = height
+	cs.shape = c
+	cs.transform = xf
+	deco.add_child(cs)
+
+
 func _shaft() -> void:
 	# The Pit's wall: a vast round shaft, climbable everywhere.
 	var body := StaticBody3D.new()
@@ -553,6 +590,11 @@ func _shaft() -> void:
 	var cs := CollisionShape3D.new()
 	cs.shape = wall.mesh.create_trimesh_shape()
 	body.add_child(cs)
+	deco = StaticBody3D.new()
+	deco.collision_layer = G.L_WORLD
+	deco.collision_mask = 0
+	deco.add_to_group("ledge")
+	add_child(deco)
 	var route := 0.32          # half-width (radians) of the wall forest sector, kept clear of big scenery
 	var lift_a := -28.4 * PI / 180.0 * AS
 	# Overgrown terraces ringing the wall, with moss hanging off their lips.
@@ -575,6 +617,7 @@ func _shaft() -> void:
 			turf.position = pos + Vector3(0, 1.5, 0)
 			turf.rotation.y = ang
 			add_child(turf)
+			_col_box(Vector3(chord, 3.2, depth + 0.4), Transform3D(Basis(Vector3.UP, ang), pos + Vector3(0, 0.25, 0)))
 			for c in 2:
 				if rng.randf() < 0.5:
 					var hang := rng.randf_range(4.0, 18.0)
@@ -595,6 +638,7 @@ func _shaft() -> void:
 		blk.position = wall_point(ang, y, 0.5)
 		blk.rotation.y = ang
 		add_child(blk)
+		_col_box((blk.mesh as BoxMesh).size, blk.transform)
 	for i in 120:
 		var ang := rng.randf() * TAU
 		var y := rng.randf_range(-60.0, 270.0)
@@ -603,8 +647,8 @@ func _shaft() -> void:
 		moss.scale = Vector3(1.0, 0.7, 1.0)
 		add_child(moss)
 	# Thin waterfalls pouring the full height of the wall, from just under the Rim into the haze.
-	for i in 18:
-		var ang := float(i) / 18.0 * TAU + rng.randf_range(-0.12, 0.12) + 0.2
+	for i in 10:
+		var ang := float(i) / 10.0 * TAU + rng.randf_range(-0.12, 0.12) + 0.2
 		if abs(wrapf(ang, -PI, PI)) < route * 0.6:
 			ang += 0.4
 		var fy := rng.randf_range(150.0, 230.0)
@@ -621,6 +665,7 @@ func _shaft() -> void:
 		var t := Toon.cyl(0.8 * sz, 1.8 * sz, (tip - base).length(), BARK, 6, false)
 		Toon.align_between(t, base, tip)
 		add_child(t)
+		_col_cyl(1.3 * sz, (tip - base).length(), t.transform)
 		var crown := Toon.sphere(rng.randf_range(4.0, 6.5) * sz, LEAF if i % 2 == 0 else LEAF_LIGHT, 7, 4, false)
 		crown.position = tip
 		crown.scale = Vector3(1, 0.65, 1)
@@ -637,6 +682,7 @@ func _shaft() -> void:
 		var top := Toon.cyl(r, r * 0.9, 1.8, GRASS if i % 3 else GRASS_LIGHT, 10, false)
 		top.position = p
 		add_child(top)
+		_col_cyl(r, 1.8, Transform3D(Basis(), p))
 		var soil := Toon.cyl(r * 0.92, r * 0.85, 1.4, EARTH, 10, false)
 		soil.position = p + Vector3(0, -1.5, 0)
 		add_child(soil)
@@ -952,8 +998,6 @@ func _wall_forest() -> void:
 	# Sunbeams falling through the shaft opening.
 	for k in 5:
 		_sunbeam(wall_point(rng.randf_range(-40, 40) * D, 60.0, rng.randf_range(12, 30)))
-	for k in 6:
-		_sunbeam(SHAFT_C + Vector3(rng.randf_range(-150, 150), 150.0, rng.randf_range(-150, 150)), 3.0)
 
 
 ## Islands from `from` (a wall ledge) to `to` (the camp's edge): root bridges you can walk,

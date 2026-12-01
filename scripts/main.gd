@@ -132,7 +132,7 @@ func _debug_teleport() -> void:
 func apply_quality() -> void:
 	var h := float(get_viewport().get_visible_rect().size.y)
 	# Render the 3D view at about 820 lines on big screens; the UI stays sharp.
-	get_viewport().scaling_3d_scale = clamp(820.0 / max(h, 1.0), 0.5, 1.0)
+	get_viewport().scaling_3d_scale = clamp(720.0 / max(h, 1.0), 0.5, 1.0)
 	if sun:
 		sun.shadow_enabled = G.shadows
 
