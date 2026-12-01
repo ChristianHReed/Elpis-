@@ -51,6 +51,7 @@ var climb_dash := 0.0
 var gust_exposure := 0.0
 var external := Vector3.ZERO
 var hurt_flash := 0.0
+var step_dist := 0.0
 
 # Model parts
 var model: Node3D
@@ -310,12 +311,18 @@ func _ground(delta: float, dir: Vector3, mv: Vector2) -> void:
 	_face(dir, delta, 14.0)
 	if not sneaking and hv.length() > 3.5:
 		make_noise(7.0, 0.2)
+	if is_on_floor():
+		step_dist += hv.length() * delta
+		if step_dist > 1.7:
+			step_dist = 0.0
+			G.sound("step%d" % (randi() % 3), global_position, -16.0 if sneaking else -7.0)
 
 	if G.inp.just_pressed("jump"):
 		velocity.y = JUMP_V
 		state = S.AIR
 		coyote = 1.0
 		make_noise(5.0)
+		G.sound("step1", global_position, -6.0)
 	elif G.inp.just_pressed("dodge"):
 		_start_dodge(dir)
 	elif G.inp.just_pressed("attack"):
@@ -356,6 +363,7 @@ func _air(delta: float, dir: Vector3, mv: Vector2) -> void:
 	_face(dir, delta, 6.0)
 	if G.inp.just_pressed("jump") and velocity.y < 3.0:
 		state = S.GLIDE
+		G.sound("glide_open", global_position, -3.0)
 		fall_speed = 0.0
 		if not G.has_meta("glided"):
 			G.toast("Glider open. Steer with the stick, tap Fold to drop.", Color(1.0, 0.85, 0.6))
@@ -376,6 +384,8 @@ func _air(delta: float, dir: Vector3, mv: Vector2) -> void:
 
 
 func _land() -> void:
+	if fall_speed > 6.0:
+		G.sound("land", global_position, -10.0 + min(fall_speed, 20.0) * 0.4)
 	if fall_speed > 16.0:
 		var dmg := (fall_speed - 16.0) * 5.0
 		take_hit(dmg, global_position + Vector3.UP, Vector3.ZERO, true)
@@ -409,6 +419,7 @@ func _face(dir: Vector3, delta: float, rate: float) -> void:
 func _start_climb(n: Vector3) -> void:
 	if stamina < 3.0:
 		return
+	G.sound("grab%d" % (randi() % 2), global_position + Vector3(0, 1, 0), -6.0)
 	state = S.CLIMB
 	wall_n = Vector3(n.x, n.y, n.z).normalized()
 	velocity = Vector3.ZERO
@@ -489,6 +500,7 @@ func _climb(delta: float, mv: Vector2) -> void:
 			_let_go(0.4, false)
 		elif use_stamina(18.0):
 			climb_dash = 0.32
+			G.sound("grab1", global_position + Vector3(0, 1, 0), -4.0)
 	elif G.inp.just_pressed("dodge"):
 		_let_go(0.6)
 
@@ -614,6 +626,12 @@ func take_hit(amount: float, from: Vector3, knock: Vector3, ignore_block := fals
 			stagger_t = 0.9
 	hp -= amount
 	hurt_flash = 1.0
+	if blocked:
+		G.sound("block", global_position + Vector3(0, 1.2, 0), -2.0)
+		G.main.spark(global_position + Vector3(0, 1.2, 0) + _fwd() * 0.6, Color(1.0, 1.0, 0.8))
+	else:
+		G.sound("hurt", global_position + Vector3(0, 1.0, 0), -2.0)
+		G.main.hit_pause(0.05)
 	G.cam.add_shake(0.25 if blocked else 0.55)
 	if hp <= 0.0:
 		hp = 0.0
@@ -725,6 +743,7 @@ func _update_attack(delta: float) -> void:
 		1:
 			if atk_t > 0.17:
 				atk_phase = 2
+				G.sound("swing", global_position + Vector3(0, 1.2, 0), -4.0)
 				atk_t = 0.0
 				if state == S.GROUND:
 					velocity += _fwd() * 3.0
@@ -758,6 +777,10 @@ func _melee_hits() -> void:
 		if d < 3.0 and (d < 0.8 or _fwd().dot(to / d) > 0.35):
 			atk_hits[c] = true
 			c.take_damage(dmg * (1.0 if atk_hits.size() == 1 else 0.6), global_position, to.normalized() * (5.0 if combo < 2 else 9.0))
+			G.sound("hit", c.global_position + Vector3(0, 0.6, 0), 0.0)
+			G.main.spark(c.global_position + Vector3(0, 0.7, 0) - to.normalized() * 0.4)
+			if atk_hits.size() == 1:
+				G.main.hit_pause(0.07 if combo < 2 else 0.11)
 			if atk_hits.size() >= 2:
 				return
 			G.cam.add_shake(0.2)
@@ -814,6 +837,7 @@ func _update_bow(delta: float, inp) -> void:
 	if bow_draw < 0.0:
 		if inp.held["bow"] and can and atk_phase == 0:
 			bow_draw = 0.0
+			G.sound("bow_draw", global_position + Vector3(0, 1.4, 0), -8.0)
 			blocking = false
 	else:
 		if not can:
@@ -829,6 +853,7 @@ func _update_bow(delta: float, inp) -> void:
 
 
 func _fire() -> void:
+	G.sound("bow_release", global_position + Vector3(0, 1.4, 0), -3.0)
 	var power := draw_fraction()
 	var speed: float = 26.0 + 24.0 * power
 	var from := global_position + Vector3(0, 1.45, 0) + _fwd() * 0.5

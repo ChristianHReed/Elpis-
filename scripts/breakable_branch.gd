@@ -29,6 +29,7 @@ func _physics_process(delta: float) -> void:
 					state = 1
 					t = 0.0
 					G.toast("Crack!", Color(1.0, 0.7, 0.4))
+					G.sound("crack", global_position, 2.0)
 			else:
 				stress = max(stress - delta * 0.5, 0.0)
 			if stress > 0.2:

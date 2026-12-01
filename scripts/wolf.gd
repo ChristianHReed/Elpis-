@@ -254,6 +254,7 @@ func leap_to(p: Vector3, delay := 0.0) -> void:
 
 
 func _begin_leap() -> void:
+	G.sound("flutter", global_position, -8.0, 0.2)
 	leap_a = global_position
 	leap_b = leap_target
 	var d := leap_a.distance_to(leap_b)
@@ -266,6 +267,7 @@ func _begin_leap() -> void:
 
 
 func howl() -> void:
+	G.sound("leader_bark", global_position + Vector3(0, 1.0, 0), 4.0)
 	state = W.HOWL
 	t = 0.0
 	ring_t = 0.0
@@ -286,6 +288,7 @@ func start_attack(knock: float, dmg_mult := 1.0) -> void:
 
 
 func _start_windup() -> void:
+	G.sound("snarl", global_position + Vector3(0, 0.7, 0), 2.0 if is_leader else -1.0)
 	state = W.WINDUP
 	t = 0.0
 	pending_attack = false
@@ -297,6 +300,7 @@ func take_damage(amount: float, from: Vector3, knock: Vector3, ranged := false) 
 		return
 	hp -= amount
 	flash = 1.0
+	G.sound("yelp", global_position + Vector3(0, 0.7, 0), -3.0, 0.15)
 	if pack:
 		pack.on_wolf_hurt(self, ranged)
 	if hp <= 0.0:
@@ -396,6 +400,7 @@ func _physics_process(delta: float) -> void:
 				attack_dir = to.normalized() if to.length() > 0.1 else Vector3(-sin(heading), 0, -cos(heading))
 				velocity = attack_dir * 13.0 + Vector3(0, 3.2, 0)
 				G.stats.lunges += 1
+				G.sound("bark%d" % (randi() % 2), global_position + Vector3(0, 0.7, 0), 0.0)
 		W.LUNGE:
 			velocity.y -= 18.0 * delta
 			move_and_slide()

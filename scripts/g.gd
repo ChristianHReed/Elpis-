@@ -7,6 +7,7 @@ var cam: Node3D
 var wind: Node
 var pack: Node
 var hud: CanvasLayer
+var sfx: Node
 var inp: Control
 var chunks: Array = []
 var wolves: Array = []
@@ -101,6 +102,11 @@ func ray(from: Vector3, to: Vector3, mask := L_WORLD, exclude: Array = [], areas
 	var q := PhysicsRayQueryParameters3D.create(from, to, mask, exclude)
 	q.collide_with_areas = areas
 	return main.get_world_3d().direct_space_state.intersect_ray(q)
+
+
+func sound(n: String, pos = null, vol_db := 0.0, cooldown := 0.0) -> void:
+	if sfx:
+		sfx.play(n, pos, vol_db, 0.08, cooldown)
 
 
 func toast(text: String, color := Color.WHITE) -> void:

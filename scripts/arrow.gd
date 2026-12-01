@@ -50,6 +50,8 @@ func _physics_process(delta: float) -> void:
 		if (from + seg * u).distance_to(cp) < r:
 			c.take_damage(damage, from, vel.normalized() * 4.0, true)
 			G.stats.arrow_hits += 1
+			G.sound("hit", cp, -3.0)
+			G.main.spark(cp)
 			queue_free()
 			return
 	var hit := G.ray(from, to, G.L_WORLD | G.L_CREATURE, [], true)
@@ -63,6 +65,7 @@ func _physics_process(delta: float) -> void:
 			return
 		global_position = hit.position
 		flying = false
+		G.sound("arrow_hit", hit.position, -4.0)
 		life = 0.0
 		if col is Node3D:
 			call_deferred("reparent", col, true)

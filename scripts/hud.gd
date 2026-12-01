@@ -272,6 +272,8 @@ func _on_start() -> void:
 	overlay.queue_free()
 	overlay = null
 	G.started = true
+	if G.sfx:
+		G.sfx.start_ambience()
 	G.inp.enabled = true
 	G.toast("The den and the way down lie past the meadow. Follow the limb bridge.", Color(0.9, 1.0, 0.85))
 
@@ -336,6 +338,7 @@ func _restart() -> void:
 
 
 func finish() -> void:
+	G.sound("chime")
 	G.finished = true
 	G.inp.release_all()
 	G.inp.enabled = false

@@ -267,6 +267,8 @@ func _bird(delta: float) -> void:
 			position = home
 			if fmod(t, 2.0) < delta:
 				heading += randf_range(-1.0, 1.0)
+				if randf() < 0.25:
+					G.sound("chirp", global_position, -10.0, 0.3)
 			model.position.y = abs(sin(anim_t * 6.0)) * 0.04 if fmod(anim_t, 3.0) < 0.5 else 0.0
 			if flush_delay < 0.0 and _nearest_wolf(32.0):
 				flush_delay = randf_range(0.0, 0.35)
@@ -274,6 +276,7 @@ func _bird(delta: float) -> void:
 				flush_delay -= delta
 				if flush_delay < 0.0:
 					state = "flee"
+					G.sound("flock", global_position, -2.0, 0.8)
 					t = 0.0
 					circle_a = randf() * TAU
 			elif _player_close(5.0):
@@ -326,6 +329,7 @@ func _grazer(delta: float) -> void:
 			away.y = 0
 			herd["dir"] = away.normalized()
 			herd["chunk"] = chunk
+			G.sound("hooves", global_position, -3.0, 1.0)
 		herd["bolt_until"] = now + 5.0
 	if state != "leap" and now < herd.get("bolt_until", 0.0) and herd.get("chunk") == chunk:
 		state = "bolt"

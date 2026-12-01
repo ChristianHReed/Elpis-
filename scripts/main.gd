@@ -42,6 +42,7 @@ func _ready() -> void:
 	pack.spawn(world.chunks["den"])
 	_spawn_prey()
 
+	add_child(load("res://scripts/sfx.gd").new())
 	var hud: CanvasLayer = HudScript.new()
 	add_child(hud)
 	var tl := CanvasLayer.new()
@@ -168,6 +169,39 @@ func _process(_delta: float) -> void:
 		var wd: Vector3 = world.way_down
 		if Vector2(p.x - wd.x, p.z - wd.z).length() < 2.3 and abs(p.y - wd.y) < 2.0:
 			G.hud.finish()
+
+
+## A tiny freeze on solid hits: makes blows feel heavy.
+func hit_pause(dur := 0.06) -> void:
+	Engine.time_scale = 0.08
+	get_tree().create_timer(dur, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
+
+
+## A quick burst of sparks / fur at a hit point.
+func spark(pos: Vector3, color := Color(1.0, 0.9, 0.6)) -> void:
+	var p := CPUParticles3D.new()
+	var m := SphereMesh.new()
+	m.radius = 0.05
+	m.height = 0.1
+	m.radial_segments = 4
+	m.rings = 2
+	p.mesh = m
+	p.material_override = Toon.mat(color, false, false, 1.2)
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.amount = 12
+	p.lifetime = 0.45
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 5.0
+	p.gravity = Vector3(0, -9, 0)
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.4
+	add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	get_tree().create_timer(1.0).timeout.connect(p.queue_free)
 
 
 func on_player_respawn() -> void:

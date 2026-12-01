@@ -122,6 +122,7 @@ func _set_mode(m: String) -> void:
 		"alert":
 			if leader and leader.alive():
 				leader.howl()
+				G.sound("howl", leader.global_position + Vector3(0, 1.2, 0), 4.0)
 			for f in followers():
 				f.clear_goal()
 				f.face(last_known)
