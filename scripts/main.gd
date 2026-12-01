@@ -30,10 +30,10 @@ func _ready() -> void:
 	add_child(player)
 	player.global_position = world.lift_point
 	player.safe_pos = world.lift_point
-	player.facing = -24.0 * PI / 180.0
+	player.facing = -8.0 * PI / 180.0
 	var cam: Node3D = CamScript.new()
 	add_child(cam)
-	cam.yaw = -24.0 * PI / 180.0
+	cam.yaw = -8.0 * PI / 180.0
 	cam.global_position = player.global_position + Vector3(0, 1.5, 0)
 
 	var pack: Node = PackScript.new()
@@ -77,7 +77,7 @@ func _environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.6, 0.74, 0.84)
-	env.fog_density = 0.0036
+	env.fog_density = 0.0019
 	env.fog_sky_affect = 0.15
 	we.environment = env
 	add_child(we)
