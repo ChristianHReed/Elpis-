@@ -22,7 +22,8 @@ func _ready() -> void:
 	G.hud = self
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 5
-	unit = max(get_viewport().get_visible_rect().size.y / 36.0, 12.0)
+	var vs := get_viewport().get_visible_rect().size
+	unit = max(min(vs.x, vs.y) / 36.0, 12.0)
 	draw_layer = Control.new()
 	draw_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	draw_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -251,12 +252,23 @@ const HELP := "Left side: drag to move.  Right side: drag to look.\nWalk into a 
 
 
 func _start_screen() -> void:
-	overlay = _panel("The Pit: the Hanging Forest", "Prototype. Cross the canopy, get past the wolf pack, and find the way down in their den.\n\n" + HELP)
+	var vs := get_viewport().get_visible_rect().size
+	var turn := "Turn your phone sideways for the best view.\n\n" if vs.y > vs.x else ""
+	overlay = _panel("The Pit: the Hanging Forest", turn + "Tap anywhere to start.\n\nPrototype. Cross the canopy, get past the wolf pack, and find the way down in their den.\n\n" + HELP)
 	add_child(overlay)
 	_button(overlay.get_meta("box"), "Start", _on_start)
 
 
+func _input(event: InputEvent) -> void:
+	# Any tap on the start screen starts the game (bigger target than the button).
+	if overlay and not G.started and event is InputEventScreenTouch and not event.pressed:
+		get_viewport().set_input_as_handled()
+		_on_start()
+
+
 func _on_start() -> void:
+	if overlay == null:
+		return
 	overlay.queue_free()
 	overlay = null
 	G.started = true

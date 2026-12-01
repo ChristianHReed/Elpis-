@@ -5,7 +5,7 @@ living worlds below it. This repo holds the game, built in Godot 4.5.
 
 ## Play the prototype
 
-**https://christianhreed.github.io/elpis-/**
+**https://christianhreed.github.io/Elpis-/**
 
 Open it in Safari on iPad or iPhone (landscape). The first load downloads about 10 MB, so use Wi-Fi.
 Every push to `main` rebuilds and republishes it (see `.github/workflows/deploy-web.yml`).
