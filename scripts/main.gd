@@ -63,27 +63,27 @@ func _environment() -> void:
 	env = Environment.new()
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.38, 0.66, 0.95)
-	sm.sky_horizon_color = Color(0.82, 0.9, 0.72)
-	sm.ground_horizon_color = Color(0.4, 0.55, 0.38)
-	sm.ground_bottom_color = Color(0.04, 0.1, 0.07)
+	sm.sky_top_color = Color(0.2, 0.5, 0.95)
+	sm.sky_horizon_color = Color(0.82, 0.92, 1.0)
+	sm.ground_horizon_color = Color(0.62, 0.74, 0.8)
+	sm.ground_bottom_color = Color(0.2, 0.3, 0.36)
 	sm.sun_angle_max = 20.0
 	sky.sky_material = sm
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.5, 0.56, 0.62)
+	env.ambient_light_color = Color(0.56, 0.62, 0.7)
 	env.ambient_light_energy = 0.85
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.5, 0.66, 0.5)
-	env.fog_density = 0.0065
+	env.fog_light_color = Color(0.6, 0.74, 0.84)
+	env.fog_density = 0.0036
 	env.fog_sky_affect = 0.15
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-58, 35, 0)
-	sun.light_color = Color(1.0, 0.95, 0.82)
+	sun.light_color = Color(1.0, 0.94, 0.8)
 	sun.light_energy = 1.25
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -121,6 +121,9 @@ func _debug_teleport() -> void:
 	if typeof(sq) == TYPE_STRING and sq == "0":
 		G.shadows = false
 		apply_quality()
+	var ptq = JavaScriptBridge.eval("new URLSearchParams(location.search).get('pitch') || ''", true)
+	if typeof(ptq) == TYPE_STRING and ptq != "":
+		G.cam.pitch = deg_to_rad(float(ptq))
 	var yq = JavaScriptBridge.eval("new URLSearchParams(location.search).get('yaw') || ''", true)
 	if typeof(yq) == TYPE_STRING and yq != "":
 		G.cam.yaw = deg_to_rad(float(yq))
